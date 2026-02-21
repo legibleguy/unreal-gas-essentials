@@ -6,6 +6,7 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemInterface.h"
 #include "GameFramework/Actor.h"
+#include "GameplayTagContainer.h"
 #include "GASActor.generated.h"
 
 UCLASS()
@@ -34,8 +35,18 @@ public:
 
 protected:
 	UPROPERTY(EditAnywhere, Category="Abilities")
-	TArray<TSubclassOf<UGameplayAbility>> StartupAbilities;
+	TArray<TSoftClassPtr<UGameplayAbility>> StartupAbilities;
 
 	UPROPERTY(EditAnywhere, Category="Effect")
-	TArray<TSubclassOf<UGameplayEffect>> StartupEffects;
+	TArray<TSoftClassPtr<UGameplayEffect>> StartupEffects;
+
+	UPROPERTY(EditAnywhere, Category="Tags")
+	FGameplayTagContainer StartupTags;
+
+private:
+	// Handle to keep async loaded assets in memory
+	TSharedPtr<struct FStreamableHandle> AssetLoadHandle;
+
+	// Callback when abilities and effects are loaded
+	void OnAbilitiesAndEffectsLoaded();
 };

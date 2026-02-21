@@ -105,3 +105,23 @@ void AGASPawn::GetOwnedGameplayTags(FGameplayTagContainer& TagContainer) const
 	}
 	TagContainer = PawnTags;
 }
+
+FGameplayTagContainer AGASPawn::BP_GetOwnedGameplayTags() const
+{
+	return IGameplayTagAssetInterface::BP_GetOwnedGameplayTags();
+}
+
+bool AGASPawn::HasAnyMatchingGameplayTags(const FGameplayTagContainer& TagContainer) const
+{
+	return IGameplayTagAssetInterface::HasAnyMatchingGameplayTags(TagContainer);
+}
+
+bool AGASPawn::HasAllMatchingGameplayTags(const FGameplayTagContainer& TagContainer) const
+{
+	return IGameplayTagAssetInterface::HasAllMatchingGameplayTags(TagContainer);
+}
+
+bool AGASPawn::HasMatchingGameplayTag(FGameplayTag TagToCheck) const
+{
+	return IGameplayTagAssetInterface::HasMatchingGameplayTag(TagToCheck);
+}

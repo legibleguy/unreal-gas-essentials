@@ -2,6 +2,8 @@
 
 
 #include "GASActor.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 
 
 // Sets default values
@@ -21,23 +23,75 @@ void AGASActor::BeginPlay()
 	{
 		MyASC->InitAbilityActorInfo(this, this);
 
-		for(const TSubclassOf<UGameplayAbility> AbilityClass : StartupAbilities)
+		// Apply Startup Tags
+		if (StartupTags.Num() > 0)
 		{
-			if(AbilityClass)
+			MyASC->AddLooseGameplayTags(StartupTags);
+		}
+
+		// Collect all soft references to load
+		TArray<FSoftObjectPath> AssetsToLoad;
+		for(const TSoftClassPtr<UGameplayAbility>& AbilityClass : StartupAbilities)
+		{
+			if(!AbilityClass.IsNull())
 			{
-				MyASC->GiveAbility(FGameplayAbilitySpec(AbilityClass));
+				AssetsToLoad.Add(AbilityClass.ToSoftObjectPath());
 			}
 		}
 
-		for(const TSubclassOf<UGameplayEffect> EffectClass : StartupEffects)
+		for(const TSoftClassPtr<UGameplayEffect>& EffectClass : StartupEffects)
 		{
-			if(EffectClass)
+			if(!EffectClass.IsNull())
 			{
-				
+				AssetsToLoad.Add(EffectClass.ToSoftObjectPath());
+			}
+		}
+
+		// Async load all assets
+		if(AssetsToLoad.Num() > 0)
+		{
+			UAssetManager& AssetManager = UAssetManager::Get();
+			AssetLoadHandle = AssetManager.GetStreamableManager().RequestAsyncLoad(
+				AssetsToLoad,
+				FStreamableDelegate::CreateUObject(this, &AGASActor::OnAbilitiesAndEffectsLoaded)
+			);
+		}
+	}
+
+}
+
+void AGASActor::OnAbilitiesAndEffectsLoaded()
+{
+	UAbilitySystemComponent* MyASC = GetAbilitySystemComponent();
+	if(!MyASC)
+	{
+		return;
+	}
+
+	// Grant abilities
+	for(const TSoftClassPtr<UGameplayAbility>& AbilityClass : StartupAbilities)
+	{
+		if(UClass* LoadedClass = AbilityClass.Get())
+		{
+			MyASC->GiveAbility(FGameplayAbilitySpec(LoadedClass));
+		}
+	}
+
+	// Apply effects
+	for(const TSoftClassPtr<UGameplayEffect>& EffectClass : StartupEffects)
+	{
+		if(UClass* LoadedClass = EffectClass.Get())
+		{
+			FGameplayEffectContextHandle EffectContext = MyASC->MakeEffectContext();
+			EffectContext.AddInstigator(this, this);
+
+			FGameplayEffectSpecHandle EffectSpecHandle = MyASC->MakeOutgoingSpec(LoadedClass, 1.0f, EffectContext);
+			if (EffectSpecHandle.IsValid())
+			{
+				MyASC->ApplyGameplayEffectSpecToSelf(*EffectSpecHandle.Data.Get());
 			}
 		}
 	}
-	
 }
 
 void AGASActor::GetOwnedGameplayTags(FGameplayTagContainer& TagContainer) const
